@@ -1,0 +1,709 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>人生成功的随机性实验 | Pluchino 模型</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #0f172a; 
+            color: #f8fafc;
+        }
+
+        /* 液态流体动画背景 */
+        @keyframes blob {
+            0% { transform: translate(0px, 0px) scale(1); }
+            33% { transform: translate(30px, -50px) scale(1.1); }
+            66% { transform: translate(-20px, 20px) scale(0.9); }
+            100% { transform: translate(0px, 0px) scale(1); }
+        }
+        .animate-blob {
+            animation: blob 8s infinite ease-in-out;
+        }
+        .animation-delay-2000 { animation-delay: 2s; }
+        .animation-delay-4000 { animation-delay: 4s; }
+
+        /* 核心玻璃拟物态 (Glassmorphism) 样式 */
+        .glass-panel {
+            background: rgba(255, 255, 255, 0.03);
+            backdrop-filter: blur(16px);
+            -webkit-backdrop-filter: blur(16px);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3), inset 0 0 0 1px rgba(255, 255, 255, 0.05);
+        }
+
+        .glass-btn {
+            background: rgba(255, 255, 255, 0.05);
+            backdrop-filter: blur(8px);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            transition: all 0.3s cubic-bezier(0.4, 0, 0.2, 1);
+        }
+        .glass-btn:hover:not(:disabled) {
+            background: rgba(255, 255, 255, 0.15);
+            box-shadow: 0 0 20px rgba(129, 140, 248, 0.3); 
+            transform: translateY(-2px);
+            border-color: rgba(255, 255, 255, 0.3);
+        }
+        .glass-btn:active:not(:disabled) {
+            transform: translateY(0px);
+            background: rgba(255, 255, 255, 0.1);
+        }
+        .glass-btn:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+        }
+
+        .canvas-container {
+            position: relative;
+            width: 100%;
+            height: 100%;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            border-radius: 0.5rem;
+        }
+    </style>
+</head>
+<body class="relative min-h-screen flex flex-col items-center justify-center p-4 sm:p-6 lg:p-8">
+
+    <!-- 动态流体背景层 -->
+    <div class="fixed inset-0 w-full h-full overflow-hidden z-0 pointer-events-none">
+        <div class="absolute top-[10%] left-[20%] w-96 h-96 bg-indigo-600 rounded-full mix-blend-screen filter blur-[120px] opacity-40 animate-blob"></div>
+        <div class="absolute top-[20%] right-[20%] w-96 h-96 bg-cyan-600 rounded-full mix-blend-screen filter blur-[120px] opacity-40 animate-blob animation-delay-2000"></div>
+        <div class="absolute bottom-[10%] left-[40%] w-[30rem] h-[30rem] bg-purple-600 rounded-full mix-blend-screen filter blur-[120px] opacity-40 animate-blob animation-delay-4000"></div>
+    </div>
+
+    <!-- UI 主体 -->
+    <div class="relative z-10 w-full max-w-[1400px] flex flex-col gap-6 mb-12" style="min-height: calc(100vh - 4rem);">
+        
+        <!-- 顶部控制面板 -->
+        <header class="glass-panel rounded-2xl p-5 flex flex-col md:flex-row justify-between items-center gap-4 shrink-0">
+            <div class="flex-1">
+                <h1 class="text-2xl font-bold bg-clip-text text-transparent bg-gradient-to-r from-cyan-300 via-indigo-300 to-purple-300 tracking-tight">
+                    人生成功的随机性实验 
+                    <span class="text-sm font-medium text-slate-400 ml-3 tracking-normal border border-slate-600/50 bg-slate-800/30 px-2 py-1 rounded-md">
+                        Pluchino 模型 (10,000 个体)
+                    </span>
+                </h1>
+                <p class="text-xs text-slate-400 mt-2 flex items-center gap-2">
+                    <span class="inline-block w-2 h-2 rounded-full bg-slate-400"></span> 初始资本 10
+                    <span class="inline-block w-2 h-2 rounded-full bg-emerald-400 ml-2"></span> 遇机遇：有「天赋%」的概率把握住，资本 × 2
+                    <span class="inline-block w-2 h-2 rounded-full bg-rose-400 ml-2"></span> 遇灾难：资本 ÷ 2
+                </p>
+            </div>
+            
+            <div class="flex items-center gap-6">
+                <div class="flex gap-4 mr-2 items-center">
+                    <div class="flex flex-col items-end border-r border-white/10 pr-4">
+                        <label for="input-years" class="text-[10px] text-slate-400 uppercase tracking-wider mb-1">设定年数</label>
+                        <input type="number" id="input-years" value="100" min="10" max="5000" step="10" class="w-20 bg-black/30 border border-white/10 rounded-md px-2 py-1 text-sm text-cyan-300 font-mono text-center focus:outline-none focus:border-cyan-500 transition-colors">
+                    </div>
+                    <div class="flex flex-col items-end">
+                        <span class="text-[10px] text-slate-400 uppercase tracking-wider">模拟时间 (年)</span>
+                        <span class="font-mono text-xl font-semibold text-cyan-300" id="stat-time">0.0 / 100</span>
+                    </div>
+                </div>
+                
+                <div class="flex gap-3">
+                    <button id="btn-start" class="glass-btn px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 text-emerald-300">
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                        开始模拟
+                    </button>
+                    <button id="btn-pause" class="glass-btn px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 text-amber-300" disabled>
+                        <svg class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                        暂停
+                    </button>
+                    <button id="btn-reset" class="glass-btn px-5 py-2.5 rounded-xl text-sm font-medium flex items-center gap-2 text-rose-300">
+                        <svg class="w-4 h-4" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                        重置世界
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- 主内容区 -->
+        <main class="flex-1 flex flex-col lg:flex-row gap-6 min-h-0">
+            <!-- 左侧：1000 个体的网格视图 -->
+            <div class="glass-panel rounded-2xl p-4 flex-1 flex flex-col min-h-0">
+                <div class="flex justify-between items-center mb-3 shrink-0">
+                    <h2 class="text-sm font-medium text-slate-300 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-cyan-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 14v6m-3-3h6M6 10h2a2 2 0 002-2V6a2 2 0 00-2-2H6a2 2 0 00-2 2v2a2 2 0 002 2zm10 0h2a2 2 0 002-2V6a2 2 0 00-2-2h-2a2 2 0 00-2 2v2a2 2 0 002 2zM6 20h2a2 2 0 002-2v-2a2 2 0 00-2-2H6a2 2 0 00-2 2v2a2 2 0 002 2z"></path></svg>
+                        社会样本网格 (100 × 100)
+                    </h2>
+                    <span class="text-xs text-slate-500">点亮代表成功值呈指数级爆发，暗色代表遭遇不幸</span>
+                </div>
+                <div class="canvas-container flex-1 bg-black/20 rounded-xl overflow-hidden shadow-inner relative">
+                    <canvas id="gridCanvas"></canvas>
+                </div>
+            </div>
+
+            <!-- 右侧：宏观结论与数据 -->
+            <div class="glass-panel rounded-2xl p-4 w-full lg:w-[420px] flex flex-col shrink-0">
+                <div class="mb-3 shrink-0">
+                    <h2 class="text-sm font-medium text-slate-300 flex items-center gap-2">
+                        <svg class="w-4 h-4 text-purple-400" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"></path></svg>
+                        成功值 (财富) 宏观分布
+                    </h2>
+                </div>
+
+                <!-- 柱状图 -->
+                <div class="h-44 bg-black/20 rounded-xl overflow-hidden shadow-inner relative shrink-0 mb-4">
+                    <canvas id="chartCanvas"></canvas>
+                    <div class="absolute top-2 right-4 text-[9px] text-emerald-500/60 tracking-wider">财富规模 (Top 5% 截断) →</div>
+                    <div class="absolute top-2 left-10 text-[9px] text-slate-400 tracking-wider">↑ 人数级</div>
+                </div>
+                
+                <!-- 实验结论追踪面板 -->
+                <div class="flex-1 overflow-y-auto pr-2 custom-scrollbar">
+                    <h3 class="text-xs font-bold text-slate-400 uppercase tracking-wider mb-3 border-b border-white/10 pb-2">实验结论实时追踪</h3>
+                    
+                    <div class="space-y-3">
+                        <!-- 结论 1：帕累托法则 -->
+                        <div class="bg-white/5 border border-white/5 rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-1">结论 1: 财富集中度 (帕累托法则)</div>
+                            <div class="flex justify-between items-end">
+                                <span class="text-sm text-slate-300">Top 20% 掌握总财富的:</span>
+                                <span class="text-lg font-mono font-bold text-cyan-300" id="val-pareto">0.0%</span>
+                            </div>
+                            <div class="w-full bg-black/30 h-1.5 mt-2 rounded-full overflow-hidden">
+                                <div id="bar-pareto" class="bg-cyan-400 h-full transition-all duration-300" style="width: 20%"></div>
+                            </div>
+                        </div>
+
+                        <!-- 结论 2：最成功的人 -->
+                        <div class="bg-white/5 border border-white/5 rounded-lg p-3 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 w-16 h-16 bg-emerald-500/10 rounded-bl-full"></div>
+                            <div class="text-[11px] text-slate-400 mb-2">结论 2: 首富的天赋与运气</div>
+                            
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-500 block">最终成功值</span>
+                                    <span class="font-mono text-emerald-300 text-base" id="top1-score">10.0</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block">其天赋值 <span id="top1-talent-rank" class="text-[9px] bg-white/10 px-1 rounded">排名前XX%</span></span>
+                                    <span class="font-mono text-white" id="top1-talent">0.0</span>
+                                </div>
+                                <div class="col-span-2 pt-1 border-t border-white/5 mt-1">
+                                    <span class="text-slate-500">生涯遭遇:</span>
+                                    <span class="text-emerald-400 ml-1" id="top1-lucky">0次机遇</span> / 
+                                    <span class="text-rose-400" id="top1-unlucky">0次灾难</span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- 结论 3：最高天赋的人 -->
+                        <div class="bg-white/5 border border-white/5 rounded-lg p-3">
+                            <div class="text-[11px] text-slate-400 mb-2">结论 3: 最高天赋者的境遇</div>
+                            
+                            <div class="grid grid-cols-2 gap-2 text-xs">
+                                <div>
+                                    <span class="text-slate-500 block">天赋值 (全场第1)</span>
+                                    <span class="font-mono text-indigo-300 text-base" id="maxT-talent">0.0</span>
+                                </div>
+                                <div>
+                                    <span class="text-slate-500 block">其成功值</span>
+                                    <span class="font-mono text-white" id="maxT-score">10.0</span>
+                                </div>
+                            </div>
+                            <div class="text-[10px] text-slate-500 mt-2 italic">
+                                *结论：天赋极高的人，若未获足够的幸运事件，通常只具备平庸的财富。
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+
+        <!-- 实验规则说明区域 -->
+        <section class="glass-panel rounded-2xl p-6 md:p-8 shrink-0 relative overflow-hidden">
+            <div class="absolute -right-20 -bottom-20 w-64 h-64 bg-indigo-500/10 rounded-full blur-3xl pointer-events-none"></div>
+            <h2 class="text-xl font-bold text-slate-200 mb-6 border-b border-white/10 pb-3 flex items-center gap-3">
+                <svg class="w-5 h-5 text-indigo-400" fill="none" stroke="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253"></path></svg>
+                实验原理与模型设定
+            </h2>
+            
+            <div class="grid grid-cols-1 md:grid-cols-3 gap-8 text-sm text-slate-300">
+                <!-- 1. 背景与目标 -->
+                <div class="space-y-3">
+                    <h3 class="text-cyan-400 font-semibold flex items-center gap-2">
+                        <span class="bg-cyan-400/20 text-cyan-300 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">1</span>
+                        实验的背景与目标
+                    </h3>
+                    <p class="leading-relaxed">
+                        传统观念认为成功主要源于天赋、努力和能力，而随机性（机遇）仅是次要因素。然而，<strong>亚历山德罗·普鲁基尼（Alessandro Pluchino）</strong>团队的计算模型揭示：随机性在成功中可能起到至关重要的作用。
+                    </p>
+                    <p class="leading-relaxed">
+                        <strong>目标：</strong>通过构建模拟“人类社会”的模型，验证机遇（幸运）在财富/成功分配中的重要性，并重新审视成功与天赋之间的关系。
+                    </p>
+                </div>
+
+                <!-- 2. 模型设计 -->
+                <div class="space-y-3">
+                    <h3 class="text-indigo-400 font-semibold flex items-center gap-2">
+                        <span class="bg-indigo-400/20 text-indigo-300 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">2</span>
+                        实验模型的设计
+                    </h3>
+                    <ul class="space-y-2 leading-relaxed list-disc list-inside">
+                        <li><strong>人群设定：</strong>网格中分布10,000个点，每个点代表一个人。所有人初始财富均为10。</li>
+                        <li><strong>天赋正态分布：</strong>每个人被赋予0到100之间的天赋值，大多分布在均值(60)附近，极高或极低者很少。</li>
+                        <li><span class="text-emerald-400"><strong>机遇事件：</strong></span>随机降临。有等于其天赋值(%)的概率把握住。若把握住，成功值翻倍(×2)。</li>
+                        <li><span class="text-rose-400"><strong>灾难事件：</strong></span>随机降临。无法避免，直接导致成功值减半(÷2)。</li>
+                        <li><strong>生命周期：</strong>连续模拟 100 年的世代时间。</li>
+                    </ul>
+                </div>
+
+                <!-- 3. 结果结论 -->
+                <div class="space-y-3">
+                    <h3 class="text-purple-400 font-semibold flex items-center gap-2">
+                        <span class="bg-purple-400/20 text-purple-300 w-5 h-5 rounded flex items-center justify-center text-xs font-mono">3</span>
+                        实验的运行与结果
+                    </h3>
+                    <ul class="space-y-2 leading-relaxed">
+                        <li><strong>符合帕累托法则：</strong>随着时间推移，80%以上的财富会迅速集中在前20%的人手中，印证了现实社会的财富极化。</li>
+                        <li><strong>首富通常非最聪明：</strong>排名前列的成功者往往是中等偏上天赋的人，他们只是碰巧遇到了极多的连续幸运事件。</li>
+                        <li><strong>天才若无运，泯然众人矣：</strong>极高天赋的人若没有遇到足够的幸运事件，其财富通常也只停留在社会平庸水平。天赋仅仅是决定“能否抓住机遇”的加权系数。</li>
+                    </ul>
+                </div>
+            </div>
+        </section>
+    </div>
+
+    <style>
+        .custom-scrollbar::-webkit-scrollbar { width: 4px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.1); border-radius: 4px; }
+    </style>
+
+    <script>
+        /**
+         * 普鲁基尼模型生成正态分布 (Box-Muller transform)
+         */
+        function randomNormal(mean, stdDev) {
+            let u1 = Math.random();
+            let u2 = Math.random();
+            let z0 = Math.sqrt(-2.0 * Math.log(u1)) * Math.cos(2.0 * Math.PI * u2);
+            return z0 * stdDev + mean;
+        }
+
+        class PluchinoSimulator {
+            constructor() {
+                // 核心参数
+                this.numPoints = 10000;
+                this.gridCols = 100;
+                this.gridRows = 100; // 100 * 100 = 10000
+                
+                this.talents = new Float32Array(this.numPoints);
+                this.scores = new Float32Array(this.numPoints); // Capital/Success
+                this.luckyHits = new Int32Array(this.numPoints);
+                this.unluckyHits = new Int32Array(this.numPoints);
+                
+                this.stepCount = 0;
+                
+                this.isRunning = false;
+                this.animationFrameId = null;
+
+                // DOM 元素绑定
+                this.gridCanvas = document.getElementById('gridCanvas');
+                this.gridCtx = this.gridCanvas.getContext('2d', { alpha: false });
+                this.chartCanvas = document.getElementById('chartCanvas');
+                this.chartCtx = this.chartCanvas.getContext('2d');
+                
+                this.ui = {
+                    time: document.getElementById('stat-time'),
+                    inputYears: document.getElementById('input-years'),
+                    pareto: document.getElementById('val-pareto'),
+                    paretoBar: document.getElementById('bar-pareto'),
+                    
+                    top1Score: document.getElementById('top1-score'),
+                    top1Talent: document.getElementById('top1-talent'),
+                    top1TalentRank: document.getElementById('top1-talent-rank'),
+                    top1Lucky: document.getElementById('top1-lucky'),
+                    top1Unlucky: document.getElementById('top1-unlucky'),
+                    
+                    maxTTalent: document.getElementById('maxT-talent'),
+                    maxTScore: document.getElementById('maxT-score')
+                };
+
+                this.btnStart = document.getElementById('btn-start');
+                this.btnPause = document.getElementById('btn-pause');
+                this.btnReset = document.getElementById('btn-reset');
+
+                this.btnStart.addEventListener('click', () => this.start());
+                this.btnPause.addEventListener('click', () => this.pause());
+                this.btnReset.addEventListener('click', () => this.reset());
+
+                // 监听年数输入框的变化
+                this.ui.inputYears.addEventListener('change', () => {
+                    let val = parseInt(this.ui.inputYears.value);
+                    if (isNaN(val) || val < 1) val = 1; // 最小限制为 1 年
+                    this.ui.inputYears.value = val;
+                    this.maxYears = val;
+                    this.maxSteps = this.maxYears * 100; // 每年100个步长
+                    this.updateStatsUI();
+                });
+
+                // 初始化时间轴控制
+                this.maxYears = parseInt(this.ui.inputYears.value) || 100;
+                this.maxSteps = this.maxYears * 100;
+
+                window.addEventListener('resize', () => this.resizeCanvas());
+
+                this.init();
+            }
+
+            init() {
+                // 读取并应用设定的年数
+                let val = parseInt(this.ui.inputYears.value);
+                if (isNaN(val) || val < 1) val = 100;
+                this.maxYears = val;
+                this.maxSteps = this.maxYears * 100;
+
+                // 1. 初始化每个人的天赋 (均值60，标准差10，正态分布，截断于0-100)
+                // 2. 初始化资本为 10
+                for (let i = 0; i < this.numPoints; i++) {
+                    let t = randomNormal(60, 15);
+                    if (t < 0) t = 0;
+                    if (t > 100) t = 100;
+                    
+                    this.talents[i] = t;
+                    this.scores[i] = 10; 
+                    this.luckyHits[i] = 0;
+                    this.unluckyHits[i] = 0;
+                }
+                
+                this.stepCount = 0;
+                this.updateStatsUI();
+                this.resizeCanvas();
+                this.draw();
+            }
+
+            resizeCanvas() {
+                const gridRect = this.gridCanvas.parentElement.getBoundingClientRect();
+                this.gridCanvas.width = gridRect.width;
+                this.gridCanvas.height = gridRect.height;
+
+                const chartRect = this.chartCanvas.parentElement.getBoundingClientRect();
+                this.chartCanvas.width = chartRect.width;
+                this.chartCanvas.height = chartRect.height;
+
+                if (!this.isRunning) this.draw();
+            }
+
+            start() {
+                if (this.isRunning) return;
+                if (this.stepCount >= this.maxSteps) this.init(); // 跑完了重新开始
+                
+                this.isRunning = true;
+                this.btnStart.disabled = true;
+                this.btnPause.disabled = false;
+                this.loop();
+            }
+
+            pause() {
+                this.isRunning = false;
+                this.btnStart.disabled = false;
+                this.btnPause.disabled = true;
+                if (this.animationFrameId) {
+                    cancelAnimationFrame(this.animationFrameId);
+                }
+            }
+
+            reset() {
+                this.pause();
+                this.init();
+            }
+
+            // 核心逻辑：单步事件
+            simulateStep() {
+                // 为了适配 10,000 人与 100 年的规模，每步触发 5 次好事和 5 次坏事
+                for (let k = 0; k < 5; k++) {
+                    // 机遇事件
+                    let luckyIdx = Math.floor(Math.random() * this.numPoints);
+                    this.luckyHits[luckyIdx]++;
+                    
+                    // 是否能把握住机会？概率等于其天赋值（0-100）%
+                    let roll = Math.random() * 100;
+                    if (roll < this.talents[luckyIdx]) {
+                        this.scores[luckyIdx] *= 2; // 乘数效应：把握住则资本翻倍
+                    }
+
+                    // 灾难事件
+                    let unluckyIdx = Math.floor(Math.random() * this.numPoints);
+                    this.unluckyHits[unluckyIdx]++;
+                    this.scores[unluckyIdx] /= 2; // 不幸降临：资本减半
+                }
+
+                this.stepCount++;
+            }
+
+            loop() {
+                if (!this.isRunning) return;
+                
+                // 提高渲染步长，加速至约15秒左右跑完 100 年
+                for(let i=0; i<10; i++) {
+                    if (this.stepCount < this.maxSteps) {
+                        this.simulateStep();
+                    }
+                }
+                
+                this.updateStatsUI();
+                this.draw();
+
+                if (this.stepCount >= this.maxSteps) {
+                    this.pause(); // 到达40年，自动停止
+                    return;
+                }
+
+                this.animationFrameId = requestAnimationFrame(() => this.loop());
+            }
+
+            // 格式化大数字的辅助函数
+            formatNumber(num) {
+                if (num >= 1000000) return (num / 1000000).toFixed(1) + 'M';
+                if (num >= 1000) return (num / 1000).toFixed(1) + 'K';
+                return Math.floor(num).toString();
+            }
+
+            // 指数级颜色映射 (对数映射，因为财富是翻倍的)
+            getColorForScore(score) {
+                if (score === 10) return '#475569'; // slate-600 基础色
+                
+                const level = Math.log2(score / 10);
+                
+                if (level > 0) {
+                    // 正向：变得更亮，Cyan -> Emerald
+                    let intensity = Math.min(level / 8, 1); // 翻倍8次(即2560分)达到最亮
+                    let h = 180 - (intensity * 40);
+                    let s = 70 + (intensity * 30);
+                    let l = 40 + (intensity * 40); 
+                    return `hsl(${h}, ${s}%, ${l}%)`;
+                } else {
+                    // 负向：Rose -> Purple
+                    let intensity = Math.min(Math.abs(level) / 4, 1);
+                    let h = 340 - (intensity * 60);
+                    let s = 60 + (intensity * 20);
+                    let l = 30 - (intensity * 10);
+                    return `hsl(${h}, ${s}%, ${l}%)`;
+                }
+            }
+
+            updateStatsUI() {
+                // 1. 更新时间
+                let currentYear = (this.stepCount / this.maxSteps) * this.maxYears;
+                this.ui.time.innerText = `${currentYear.toFixed(1)} / ${this.maxYears}`;
+
+                // 2. 数据统计与排序准备
+                let stats = [];
+                let totalWealth = 0;
+                let maxScoreIdx = 0;
+                let maxTalentIdx = 0;
+
+                for (let i = 0; i < this.numPoints; i++) {
+                    let s = this.scores[i];
+                    let t = this.talents[i];
+                    totalWealth += s;
+                    
+                    stats.push({ id: i, score: s, talent: t });
+
+                    if (s > this.scores[maxScoreIdx]) maxScoreIdx = i;
+                    if (t > this.talents[maxTalentIdx]) maxTalentIdx = i;
+                }
+
+                // 按财富降序
+                stats.sort((a, b) => b.score - a.score);
+
+                // 3. 计算帕累托分布 (Top 20% 掌握的财富比例)
+                let top20Count = Math.floor(this.numPoints * 0.2);
+                let top20Wealth = 0;
+                for (let i = 0; i < top20Count; i++) {
+                    top20Wealth += stats[i].score;
+                }
+                let paretoRatio = totalWealth > 0 ? (top20Wealth / totalWealth) * 100 : 20;
+
+                this.ui.pareto.innerText = `${paretoRatio.toFixed(1)}%`;
+                this.ui.paretoBar.style.width = `${paretoRatio}%`;
+                
+                // 帕累托指标动态颜色
+                this.ui.pareto.className = `text-lg font-mono font-bold ${paretoRatio > 70 ? 'text-amber-400' : 'text-cyan-300'}`;
+
+                // 4. 更新 "最成功的人" (结论2)
+                let top1 = stats[0];
+                this.ui.top1Score.innerText = top1.score > 100000 ? top1.score.toExponential(2) : top1.score.toFixed(1);
+                this.ui.top1Talent.innerText = top1.talent.toFixed(1);
+                this.ui.top1Lucky.innerText = `${this.luckyHits[top1.id]}次机遇`;
+                this.ui.top1Unlucky.innerText = `${this.unluckyHits[top1.id]}次灾难`;
+
+                // 计算首富的天赋在所有人之中的排名百分比
+                let talentRankCount = 0;
+                for(let i=0; i<this.numPoints; i++) {
+                    if (this.talents[i] > top1.talent) talentRankCount++;
+                }
+                let talentRankPct = ((talentRankCount + 1) / this.numPoints * 100).toFixed(0);
+                this.ui.top1TalentRank.innerText = `前${talentRankPct}%`;
+                
+                // 如果天赋很一般，标红色强调
+                if (talentRankPct > 10) {
+                    this.ui.top1TalentRank.className = "text-[9px] bg-amber-500/20 text-amber-300 px-1 rounded";
+                } else {
+                    this.ui.top1TalentRank.className = "text-[9px] bg-white/10 px-1 rounded";
+                }
+
+                // 5. 更新 "最高天赋的人" (结论3)
+                this.ui.maxTTalent.innerText = this.talents[maxTalentIdx].toFixed(1);
+                this.ui.maxTScore.innerText = this.scores[maxTalentIdx] > 100000 ? this.scores[maxTalentIdx].toExponential(2) : this.scores[maxTalentIdx].toFixed(1);
+
+                // 缓存给 Chart 绘制用
+                this.sortedScores = stats.map(s => s.score);
+            }
+
+            draw() {
+                this.drawGrid();
+                this.drawChart();
+            }
+
+            // 绘制网格
+            drawGrid() {
+                const ctx = this.gridCtx;
+                const width = this.gridCanvas.width;
+                const height = this.gridCanvas.height;
+                
+                ctx.fillStyle = '#0f172a';
+                ctx.fillRect(0, 0, width, height);
+
+                const cellW = width / this.gridCols;
+                const cellH = height / this.gridRows;
+                const padding = 1; 
+
+                for (let y = 0; y < this.gridRows; y++) {
+                    for (let x = 0; x < this.gridCols; x++) {
+                        const idx = y * this.gridCols + x;
+                        if (idx >= this.numPoints) break;
+
+                        const score = this.scores[idx];
+                        ctx.fillStyle = this.getColorForScore(score);
+                        
+                        // 为了增强视觉，分数特别高的加上发光效果
+                        if (score > 100) {
+                            ctx.shadowBlur = 10;
+                            ctx.shadowColor = ctx.fillStyle;
+                        } else {
+                            ctx.shadowBlur = 0;
+                        }
+
+                        ctx.fillRect(
+                            x * cellW + padding, 
+                            y * cellH + padding, 
+                            cellW - padding * 2, 
+                            cellH - padding * 2
+                        );
+                    }
+                }
+                ctx.shadowBlur = 0; // 重置
+            }
+
+            // 绘制帕累托长尾分布图表
+            drawChart() {
+                const ctx = this.chartCtx;
+                const width = this.chartCanvas.width;
+                const height = this.chartCanvas.height;
+
+                ctx.clearRect(0, 0, width, height);
+
+                if (!this.sortedScores) return;
+
+                const numBins = 40;
+                const bins = new Int32Array(numBins);
+                
+                let min = 0;
+                // 动态拉伸 X 轴，为了看清平庸大多数，过滤掉极端的超级富豪，最大值取 Top 5% 左右的水平
+                let p95Idx = Math.floor(this.numPoints * 0.05);
+                let max = Math.max(40, this.sortedScores[p95Idx]); 
+                
+                const range = max - min;
+                let maxBinCount = 0;
+
+                for (let i = 0; i < this.numPoints; i++) {
+                    let s = this.scores[i];
+                    if (s < min) s = min;
+                    if (s > max) s = max;
+                    
+                    let binIdx = Math.floor(((s - min) / range) * numBins);
+                    if (binIdx >= numBins) binIdx = numBins - 1;
+                    
+                    bins[binIdx]++;
+                    if (bins[binIdx] > maxBinCount) {
+                        maxBinCount = bins[binIdx];
+                    }
+                }
+
+                // --- 坐标轴与绘制区域设定 ---
+                const marginLeft = 35;
+                const marginBottom = 20;
+                const marginTop = 20; // 顶部留出文字空间
+                const marginRight = 10;
+                const chartW = width - marginLeft - marginRight;
+                const chartH = height - marginTop - marginBottom;
+                
+                const binWidth = chartW / numBins;
+
+                // 绘制坐标轴线
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.15)';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(marginLeft, marginTop);
+                ctx.lineTo(marginLeft, height - marginBottom); // Y轴
+                ctx.lineTo(width - marginRight, height - marginBottom); // X轴
+                ctx.stroke();
+
+                // 绘制 Y 轴坐标文本 (人数)
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.5)';
+                ctx.font = '10px Inter, monospace';
+                ctx.textAlign = 'right';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(this.formatNumber(maxBinCount), marginLeft - 5, marginTop);
+                ctx.fillText(this.formatNumber(Math.floor(maxBinCount / 2)), marginLeft - 5, marginTop + chartH / 2);
+                ctx.fillText('0', marginLeft - 5, marginTop + chartH);
+
+                // 绘制 X 轴坐标文本 (财富值)
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'top';
+                ctx.fillText(this.formatNumber(min), marginLeft, height - marginBottom + 5);
+                ctx.fillText(this.formatNumber(min + range / 2), marginLeft + chartW / 2, height - marginBottom + 5);
+                ctx.fillText(this.formatNumber(max), marginLeft + chartW, height - marginBottom + 5);
+                
+                // 绘制柱状图
+                for (let i = 0; i < numBins; i++) {
+                    const count = bins[i];
+                    if (count === 0) continue;
+
+                    // 为了让个位数的长尾也能被看见，使用简单的对数高度或开方高度映射
+                    const visualH = (Math.pow(count, 0.6) / Math.pow(maxBinCount, 0.6)) * chartH;
+                    
+                    const x = marginLeft + i * binWidth;
+                    const y = marginTop + chartH - visualH;
+                    const w = binWidth - 1;
+
+                    // 柱子颜色从左到右过渡（普通 -> 成功）
+                    const pct = i / numBins;
+                    ctx.fillStyle = `hsl(${180 - pct * 40}, ${30 + pct*50}%, ${40 + pct*30}%)`;
+
+                    ctx.fillRect(x, y, w > 0 ? w : 1, visualH);
+                }
+            }
+        }
+
+        window.addEventListener('DOMContentLoaded', () => {
+            const app = new PluchinoSimulator();
+        });
+    </script>
+</body>
+</html>
